@@ -1,0 +1,47 @@
+{{> header}}
+<section id="redirect-landing" class="section-container" style="max-width: 780px; margin: 24px auto; padding: 28px; background: white; border-radius: 14px; box-shadow: 0 8px 24px var(--table-shadow-color);">
+  <h2 style="margin-top: 0;">Short Link Redirected</h2>
+  <p style="margin: 8px 0;">
+    <strong>{{shortLink}}</strong> → <a id="redirect-target-link" href="{{target}}">{{target}}</a>
+  </p>
+
+  {{#if preview}}
+    <div id="redirect-destination-preview" style="margin: 18px 0; padding: 16px 18px; border-radius: 10px; background: hsl(206, 18%, 97%); border: 1px solid hsl(200, 14%, 88%); text-align: left;">
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 8px;">
+        <span style="display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: hsl(144, 65%, 91%); color: hsl(144, 60%, 28%);">
+          {{#if preview.httpStatus}}HTTP {{preview.httpStatus}}{{else}}{{preview.status}}{{/if}}
+        </span>
+        {{#if preview.title}}
+          <strong id="redirect-destination-title">{{preview.title}}</strong>
+        {{/if}}
+      </div>
+      {{#if preview.finalUrl}}
+        <p style="margin: 4px 0; font-size: 12px; color: var(--secondary-text-color); word-break: break-all;">
+          Final URL: {{preview.finalUrl}}
+        </p>
+      {{/if}}
+      {{#if preview.excerpt}}
+        <p id="redirect-destination-excerpt" style="margin: 10px 0 0; font-size: 14px; line-height: 1.5; color: var(--text-color);">
+          {{preview.excerpt}}
+        </p>
+      {{/if}}
+    </div>
+  {{/if}}
+
+  <div style="display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px;">
+    <a id="redirect-open-btn" class="button primary" href="{{target}}">Open in Browser</a>
+    <a class="button secondary" href="/stats?id={{id}}">View Stats</a>
+    <a class="button" href="/">← Back to homepage</a>
+  </div>
+</section>
+{{> footer}}
+<script>
+  (function () {
+    var target = {{{targetJson}}};
+    // Standard web browsers redirect immediately; Dopame OS libacde displays the
+    // resolved destination preview and hands external links to the system browser on click.
+    if (typeof target === "string" && /^https?:\/\//i.test(target) && !/acde\//i.test(navigator.userAgent || "")) {
+      window.location.replace(target);
+    }
+  })();
+</script>

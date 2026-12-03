@@ -1,0 +1,16 @@
+{{> header}}
+<section id="protected" class="section-container">
+  <h2>
+    Protected link{{#if shortLink}}: {{shortLink}}{{/if}}
+  </h2>
+  <p>
+    Enter the password to be redirected to the link.
+  </p>
+  {{> protected/form}}
+  <div class="stats-back-to-home" style="margin-top: 24px;">
+    <a class="back-to-home" href="/">
+      ← Back to homepage
+    </a>
+  </div>
+</section>
+{{> footer}}

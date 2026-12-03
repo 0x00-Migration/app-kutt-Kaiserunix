@@ -1,0 +1,68 @@
+<td class="actions">
+  {{#if password}}
+    <button type="button" class="action password" disabled="true" aria-label="Password protected" title="Password protected" data-tooltip="Password protected">
+      {{> icons/key}}
+    </button>
+  {{/if}}
+  {{#if banned}}
+    <button type="button" class="action banned" disabled="true" aria-label="Banned" title="Banned" data-tooltip="Banned">
+      {{> icons/stop}}
+    </button>
+  {{/if}}
+  <a
+    class="button action stats"
+    href="/stats?id={{id}}"
+    title="View stats for {{address}}"
+    aria-label="View stats for {{address}}"
+  >
+    {{> icons/chart}}
+  </a>
+  <button
+    type="button"
+    class="action qrcode"
+    title="QR code for {{address}}"
+    aria-label="QR code for {{address}}"
+    hx-on:click="handleQRCode(this, 'link-dialog')"
+    data-url="{{link.url}}"
+  >
+    {{> icons/qrcode}}
+  </button>
+  <button 
+    type="button"
+    class="action edit"
+    title="Edit {{address}}"
+    aria-label="Edit {{address}}"
+    hx-trigger="click queue:none"
+    hx-ext="path-params"
+    hx-get="/link/edit/{id}" 
+    hx-vals='{"id":"{{id}}"}'
+    hx-swap="beforeend"
+    hx-target="next tr.edit"
+    hx-indicator="next tr.edit"
+    hx-sync="this:drop"
+    hx-on::before-request="
+      const tr = event.detail.target;
+      tr.classList.add('show');
+      if (tr.querySelector('.content')) {
+        event.preventDefault();
+        tr.classList.remove('show');
+        tr.removeChild(tr.querySelector('.content'));
+      }
+    "
+  >
+    {{> icons/pencil}}
+  </button>
+  <button 
+    type="button"
+    class="action delete" 
+    title="Delete {{address}}"
+    aria-label="Delete {{address}}"
+    hx-on:click='openDialog("link-dialog")' 
+    hx-get="/confirm-link-delete" 
+    hx-target="#link-dialog .content-wrapper" 
+    hx-indicator="#link-dialog" 
+    hx-vals='{"id":"{{id}}"}'
+  >
+    {{> icons/trash}}
+  </button>
+</td>

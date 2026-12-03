@@ -1,14 +1,41 @@
 {
-  "name": "my-app",
+  "name": "kutt",
+  "version": "3.2.6",
+  "description": "Modern URL shortener ported to Dopame OS.",
   "private": true,
-  "type": "module",
+  "license": "MIT",
   "scripts": {
     "dev": "acdev dev",
     "build": "acdev build",
-    "check": "acdev check"
+    "check": "acdev check",
+    "test": "acdev test"
+  },
+  "dependencies": {
+    "@acde/api": "file:./.acde-sdk",
+    "bcryptjs": "2.4.3",
+    "cookie-parser": "1.4.7",
+    "cookie-session": "2.1.1",
+    "cors": "2.8.5",
+    "date-fns": "2.30.0",
+    "dotenv": "16.4.7",
+    "envalid": "8.0.0",
+    "express": "4.22.2",
+    "express-rate-limit": "7.5.0",
+    "express-useragent": "2.2.1",
+    "express-validator": "6.14.2",
+    "hbs": "4.2.1",
+    "helmet": "7.1.0",
+    "isbot": "5.1.19",
+    "jsonwebtoken": "9.0.2",
+    "knex": "3.1.0",
+    "ms": "2.1.3",
+    "nanoid": "3.3.8",
+    "nodemailer": "9.0.3",
+    "passport": "0.7.0",
+    "passport-jwt": "4.0.1",
+    "passport-local": "1.0.0"
   },
   "devDependencies": {
-    "@acde/api": "https://pkgs.dopame.ai/acdev/0.1.3/acde-api-0.1.3.tar.gz"
-  },
-  "packageManager": "bun@1.4.5"
+    "@types/node": "22.10.2"
+  }
 }

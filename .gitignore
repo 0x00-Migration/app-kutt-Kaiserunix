@@ -1,2 +1,11 @@
 node_modules/
 .acde/
+.acde-test/
+db/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+.env
+.DS_Store
+!.acde-sdk/
+!.acde-sdk/**/*.d.ts

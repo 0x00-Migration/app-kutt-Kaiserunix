@@ -1,0 +1,34 @@
+<div id="protected-unlocked" class="protected-unlocked" style="max-width: 720px; width: 100%; margin-top: 16px; padding: 20px 24px; background: white; border-radius: 14px; box-shadow: 0 8px 24px var(--table-shadow-color); text-align: left;">
+  <p class="success" style="margin-top: 0; font-weight: 700;">Unlocked! Redirecting to destination:</p>
+  <p style="margin: 8px 0; word-break: break-all;">
+    <a id="unlocked-target-link" href="{{target}}">{{target}}</a>
+  </p>
+  {{#if preview}}
+    <div id="unlocked-destination-preview" style="margin: 14px 0; padding: 14px 16px; border-radius: 10px; background: hsl(206, 18%, 97%); border: 1px solid hsl(200, 14%, 88%);">
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 6px;">
+        <span style="display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: hsl(144, 65%, 91%); color: hsl(144, 60%, 28%);">
+          {{#if preview.httpStatus}}HTTP {{preview.httpStatus}}{{else}}{{preview.status}}{{/if}}
+        </span>
+        {{#if preview.title}}
+          <strong>{{preview.title}}</strong>
+        {{/if}}
+      </div>
+      {{#if preview.excerpt}}
+        <p style="margin: 8px 0 0; font-size: 14px; line-height: 1.5; color: var(--text-color);">{{preview.excerpt}}</p>
+      {{/if}}
+    </div>
+  {{/if}}
+  <div style="display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px;">
+    <a class="button primary" href="{{target}}">Open in Browser</a>
+    <a class="button secondary" href="/stats?id={{id}}">View Stats</a>
+    <a class="button" href="/">← Back to homepage</a>
+  </div>
+  <script>
+    (function () {
+      var target = {{{targetJson}}};
+      if (typeof target === "string" && /^https?:\/\//i.test(target) && !/acde\//i.test(navigator.userAgent || "")) {
+        window.location.replace(target);
+      }
+    })();
+  </script>
+</div>

@@ -1,0 +1,196 @@
+{{> header}}
+<section id="studio-page" class="studio-shell">
+  <div class="studio-hero">
+    <div>
+      <h1>Kutt Link Studio</h1>
+      <p class="studio-subtitle">
+        Batch URL migration with undo, duplicate consolidation, destination health audits, and side-by-side analytics reports.
+      </p>
+    </div>
+    <a class="button" href="/" title="Back to shortened links">← Back to Links</a>
+  </div>
+
+  <div class="studio-tabs" role="tablist" aria-label="Link Studio Tools">
+    <button type="button" role="tab" id="tab-rewrite" class="studio-tab active" aria-selected="true" aria-controls="panel-rewrite" data-studio-tab="rewrite">
+      Batch Migration
+    </button>
+    <button type="button" role="tab" id="tab-duplicates" class="studio-tab" aria-selected="false" aria-controls="panel-duplicates" data-studio-tab="duplicates">
+      Duplicate Detector
+    </button>
+    <button type="button" role="tab" id="tab-health" class="studio-tab" aria-selected="false" aria-controls="panel-health" data-studio-tab="health">
+      Health Audit
+    </button>
+    <button type="button" role="tab" id="tab-compare" class="studio-tab" aria-selected="false" aria-controls="panel-compare" data-studio-tab="compare">
+      Compare &amp; Export
+    </button>
+  </div>
+
+  <div id="studio-status" class="studio-status hidden" role="status" aria-live="polite"></div>
+
+  <!-- Feature 1: Batch Domain / URL Prefix Migration -->
+  <section id="panel-rewrite" class="studio-card" role="tabpanel" aria-labelledby="tab-rewrite" data-studio-panel="rewrite">
+    <div class="studio-card-head">
+      <div>
+        <h2>Batch Domain &amp; URL Prefix Migration</h2>
+        <p>Preview matching destination URLs before applying atomic rewrites, with one-click batch undo.</p>
+      </div>
+    </div>
+
+    <form id="rewrite-form" class="studio-form-grid">
+      <label>
+        Match mode
+        <select id="rewrite-mode" name="matchMode">
+          <option value="prefix">URL prefix</option>
+          <option value="host">Hostname</option>
+        </select>
+      </label>
+      <label>
+        Find prefix / host
+        <input id="rewrite-find" name="findPrefix" type="text" placeholder="https://old.example.com" required />
+      </label>
+      <label>
+        Replace with
+        <input id="rewrite-replace" name="replacePrefix" type="text" placeholder="https://new.example.com" required />
+      </label>
+      <div class="studio-form-actions">
+        <button type="submit" id="rewrite-preview-btn" class="primary">Dry-Run Preview</button>
+        <button type="button" id="rewrite-apply-btn" class="secondary" disabled>Apply Migration</button>
+      </div>
+    </form>
+
+    <div id="rewrite-preview-area" class="studio-subpanel hidden">
+      <h3 id="rewrite-preview-heading">Preview</h3>
+      <div class="studio-table-wrap">
+        <table class="studio-table">
+          <thead>
+            <tr>
+              <th>Short Slug</th>
+              <th>Current Target</th>
+              <th>New Target</th>
+            </tr>
+          </thead>
+          <tbody id="rewrite-preview-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="studio-subpanel">
+      <div class="studio-subhead">
+        <h3>Migration History</h3>
+        <button type="button" id="rewrite-refresh-batches" class="studio-chip-btn">Refresh</button>
+      </div>
+      <div id="rewrite-batches-list" class="studio-list"></div>
+    </div>
+  </section>
+
+  <!-- Feature 2: Duplicate Target Detector & Consolidator -->
+  <section id="panel-duplicates" class="studio-card hidden" role="tabpanel" aria-labelledby="tab-duplicates" data-studio-panel="duplicates">
+    <div class="studio-card-head">
+      <div>
+        <h2>Duplicate Target Detector &amp; Consolidator</h2>
+        <p>Identify multiple short links pointing to the same destination, keep your primary slug, and merge click counts safely.</p>
+      </div>
+      <div class="studio-controls-inline">
+        <label class="studio-checkbox">
+          <input type="checkbox" id="dup-strip-utm" checked />
+          Ignore UTM / tracking params
+        </label>
+        <button type="button" id="dup-scan-btn" class="primary">Scan Duplicates</button>
+      </div>
+    </div>
+    <div id="dup-summary" class="studio-metrics-row"></div>
+    <div id="dup-groups" class="studio-list"></div>
+  </section>
+
+  <!-- Feature 3: Link Destination Health & Redirect Audit -->
+  <section id="panel-health" class="studio-card hidden" role="tabpanel" aria-labelledby="tab-health" data-studio-panel="health">
+    <div class="studio-card-head">
+      <div>
+        <h2>Link Destination Health &amp; Redirect Audit</h2>
+        <p>Probe saved destinations for HTTP status, redirect chains, latency, and broken links with persisted SQLite history.</p>
+      </div>
+      <div class="studio-controls-inline">
+        <select id="health-filter" aria-label="Filter health status">
+          <option value="all">All statuses</option>
+          <option value="healthy">Healthy</option>
+          <option value="redirected">Redirected</option>
+          <option value="broken">Broken</option>
+          <option value="unreachable">Unreachable</option>
+          <option value="unchecked">Unchecked</option>
+        </select>
+        <button type="button" id="health-audit-all-btn" class="primary">Audit All Links</button>
+      </div>
+    </div>
+    <div id="health-summary" class="studio-metrics-row"></div>
+    <div class="studio-table-wrap">
+      <table class="studio-table">
+        <thead>
+          <tr>
+            <th>Short Link</th>
+            <th>Destination</th>
+            <th>Status</th>
+            <th>HTTP / Hops</th>
+            <th>Latency</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="health-table-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Feature 4: Multi-Link Performance Comparison & Report Export -->
+  <section id="panel-compare" class="studio-card hidden" role="tabpanel" aria-labelledby="tab-compare" data-studio-panel="compare">
+    <div class="studio-card-head">
+      <div>
+        <h2>Performance Comparison &amp; Report Export</h2>
+        <p>Compare clicks, share percentages, referrers, browsers, and operating systems across links and export Markdown or CSV.</p>
+      </div>
+      <div class="studio-controls-inline">
+        <select id="compare-period" aria-label="Comparison period">
+          <option value="lastDay">Last 24 hours</option>
+          <option value="lastWeek">Last 7 days</option>
+          <option value="lastMonth" selected>Last 30 days</option>
+          <option value="lastYear">Last 12 months</option>
+        </select>
+        <button type="button" id="compare-refresh-btn" class="primary">Generate Report</button>
+        <a id="compare-export-md" class="button secondary" href="/acde-api/studio/compare/export?format=md&period=lastMonth">Export Markdown</a>
+        <a id="compare-export-csv" class="button" href="/acde-api/studio/compare/export?format=csv&period=lastMonth">Export CSV</a>
+      </div>
+    </div>
+
+    <div id="compare-picker" class="studio-picker"></div>
+
+    <div class="studio-table-wrap">
+      <table class="studio-table">
+        <thead>
+          <tr>
+            <th>Short Link</th>
+            <th>Total Views</th>
+            <th>Period Views</th>
+            <th>Share</th>
+            <th>Top Referrer</th>
+            <th>Top Browser</th>
+            <th>Top OS</th>
+          </tr>
+        </thead>
+        <tbody id="compare-table-body"></tbody>
+      </table>
+    </div>
+
+    <div class="studio-subpanel">
+      <div class="studio-subhead">
+        <h3>Markdown Report Preview</h3>
+        <button type="button" id="compare-copy-md" class="studio-chip-btn">Copy Markdown</button>
+      </div>
+      <pre id="compare-markdown-preview" class="studio-code-preview"></pre>
+    </div>
+  </section>
+</section>
+{{> footer}}
+{{#extend "stylesheets"}}
+  <link rel="stylesheet" href="/css/studio.css">
+{{/extend}}
+{{#extend "scripts"}}
+  <script src="/scripts/studio.js"></script>
+{{/extend}}

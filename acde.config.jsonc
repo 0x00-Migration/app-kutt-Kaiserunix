@@ -1,27 +1,207 @@
 {
   "$schema": "./acde.config.schema.json",
-  // A window app: a plain web page (index.html), with an optional backend in server.ts. System features come from
-  // acde:* modules (import { fs } from 'acde:fs'), granted by capabilities. For editor types write
-  // /// <reference types="@acde/api/app" /> (the app modules; shell modules are only for desktops and their own apps).
   "type": "app",
-  "id": "my-app",
-  "label": "My App",
-  // icon: a freedesktop icon name (application-x-executable, accessories-calculator …) or an .svg / .png in the project (like "icon.svg"),
-  // copied into the package at build time.
-  "icon": "application-x-executable",
-  "entry": "index.html",
-  // capabilities: the system features the app uses. "fs": true gives the app's private folder and the folders the user
-  // picks for it; name public places in fs.roots, and declaring one is what gives the app access to it:
-  // "fs": { "roots": ["documents"] }
-  // (desktop, documents, downloads, music, pictures, videos).
+  "id": "kutt",
+  "label": "Kutt",
+  "icon": "static/images/logo.png",
+  "entry": "/",
+  "framework": "none",
+  "size": [1280, 820],
+  "multiple": true,
+  "heapMb": 1024,
+  "backend": {
+    "entry": "acde-backend/server.ts",
+    "port": 3000,
+    "lifetime": "app",
+    "files": ["server/views", "static", "custom"]
+  },
   "capabilities": {},
-  // optional: capabilities the app can run without; they are not imported statically but taken with
-  // await import('acde:<name>'), which rejects where the platform lacks them.
   "optional": [],
-  // services: desktop services the app uses (import 'acde:<name>'); not the name of a system module.
   "services": [],
-  // requests: the private requests the app accepts (another app calls open('my-app', { kind: '<name>' }));
-  // schemes: the URL schemes whose links it opens (lower case, without the colon).
   "requests": [],
-  "schemes": []
+  "schemes": [],
+  "actions": [
+    {
+      "name": "create_short_link",
+      "description": "Create a new Kutt short link with an optional custom slug, password protection, description, and expiration duration.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string",
+            "description": "Destination URL to shorten (e.g. https://example.com/article)"
+          },
+          "customurl": {
+            "type": "string",
+            "description": "Optional custom short link slug (letters, digits, hyphen, underscore)"
+          },
+          "password": {
+            "type": "string",
+            "description": "Optional password (3-64 chars) required before redirecting"
+          },
+          "description": {
+            "type": "string",
+            "description": "Optional note or campaign description"
+          },
+          "expire_in": {
+            "type": "string",
+            "description": "Optional expiration duration (e.g. 2 hours, 7 days)"
+          }
+        },
+        "required": ["target"]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "address": { "type": "string" },
+          "shortUrl": { "type": "string" },
+          "target": { "type": "string" },
+          "hasPassword": { "type": "boolean" },
+          "description": { "type": "string" }
+        }
+      },
+      "annotations": {
+        "destructive": false,
+        "toolRisk": "risky"
+      }
+    },
+    {
+      "name": "list_short_links",
+      "description": "List and optionally search existing short links with their target URLs, visit counts, password status, and descriptions.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "description": "Optional search keyword matching slug, target URL, or description"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Maximum number of links to return (1-50, default 20)"
+          },
+          "skip": {
+            "type": "number",
+            "description": "Number of links to skip for pagination (default 0)"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "total": { "type": "number" },
+          "links": { "type": "array" }
+        }
+      },
+      "annotations": {
+        "readOnly": true,
+        "destructive": false,
+        "toolRisk": "readOnly"
+      }
+    },
+    {
+      "name": "update_short_link",
+      "description": "Update an existing short link by UUID or short slug (change target URL, slug, description, or password).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Short link UUID or short slug address"
+          },
+          "target": {
+            "type": "string",
+            "description": "New destination URL"
+          },
+          "address": {
+            "type": "string",
+            "description": "New short slug"
+          },
+          "description": {
+            "type": "string",
+            "description": "Updated description (empty string clears it)"
+          },
+          "password": {
+            "type": "string",
+            "description": "New password (3-64 chars), or empty string to remove password protection"
+          }
+        },
+        "required": ["id"]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "address": { "type": "string" },
+          "shortUrl": { "type": "string" },
+          "target": { "type": "string" },
+          "hasPassword": { "type": "boolean" },
+          "description": { "type": "string" }
+        }
+      },
+      "annotations": {
+        "destructive": false,
+        "toolRisk": "risky"
+      }
+    },
+    {
+      "name": "delete_short_link",
+      "description": "Permanently delete a short link and its visit history by UUID or short slug.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Short link UUID or short slug address to delete"
+          }
+        },
+        "required": ["id"]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "deleted": { "type": "boolean" },
+          "id": { "type": "string" },
+          "address": { "type": "string" }
+        }
+      },
+      "annotations": {
+        "destructive": true,
+        "toolRisk": "risky"
+      }
+    },
+    {
+      "name": "get_link_stats",
+      "description": "Retrieve visit statistics (total views, period counts, top referrers, browsers, and operating systems) for a short link by UUID or slug.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Short link UUID or short slug address"
+          }
+        },
+        "required": ["id"]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "address": { "type": "string" },
+          "shortUrl": { "type": "string" },
+          "target": { "type": "string" },
+          "visitCount": { "type": "number" },
+          "lastDay": { "type": "object" },
+          "lastWeek": { "type": "object" },
+          "lastMonth": { "type": "object" },
+          "lastYear": { "type": "object" }
+        }
+      },
+      "annotations": {
+        "readOnly": true,
+        "destructive": false,
+        "toolRisk": "readOnly"
+      }
+    }
+  ]
 }
