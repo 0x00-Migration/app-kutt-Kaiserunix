@@ -248,6 +248,12 @@ test(
       await expect(app!.locator("#dup-groups")).toContainText("2 duplicates", { timeout: 10000 });
       await app!.getByRole("button", { name: "Consolidate Group" }).first().click();
       await expect(app!.getByRole("dialog")).toBeVisible({ timeout: 5000 });
+      // A backdrop click runs main.js closeDialog(), which used to loop forever on libacde's
+      // DOMTokenList (no classList[0]); (30, 30) is on the full-screen overlay, outside the box.
+      await app!.mouse.click(30, 30);
+      await expect(app!.getByRole("dialog")).toBeHidden({ timeout: 5000 });
+      await app!.getByRole("button", { name: "Consolidate Group" }).first().click();
+      await expect(app!.getByRole("dialog")).toBeVisible({ timeout: 5000 });
       await expect(app!.locator("#studio-confirm-message")).toContainText("permanently delete 1 duplicate", {
         timeout: 5000,
       });

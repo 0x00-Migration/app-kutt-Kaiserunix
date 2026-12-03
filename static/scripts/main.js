@@ -182,10 +182,9 @@ function openDialog(id, name) {
 function closeDialog() {
   const dialog = document.querySelector(".dialog");
   if (!dialog) return;
-  while (dialog.classList.length > 0) {
-    dialog.classList.remove(dialog.classList[0]);
-  }
-  dialog.classList.add("dialog");
+  // Reset to just "dialog". libacde's DOMTokenList has no indexed getter (classList[0] is
+  // undefined), so the upstream remove-classList[0] loop never ends and freezes the page.
+  dialog.className = "dialog";
 }
 
 window.addEventListener("click", function(event) {
