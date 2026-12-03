@@ -208,7 +208,7 @@
                 <strong>${escapeHtml(group.canonicalTarget)}</strong>
                 <span class="studio-badge badge-warn">${group.count} duplicates · ${group.totalVisits} total views</span>
               </div>
-              <button type="button" class="secondary studio-consolidate-btn" data-group-idx="${idx}">
+              <button type="button" class="secondary studio-consolidate-btn" data-group-idx="${idx}" aria-label="Consolidate group ${escapeHtml(group.canonicalTarget)}">
                 Consolidate Group
               </button>
             </div>
