@@ -34,6 +34,10 @@ function config(req, res, next) {
   res.locals.mail_enabled = env.MAIL_ENABLED;
   res.locals.report_email = env.REPORT_EMAIL;
   res.locals.custom_styles = utils.getCustomCSSFileNames();
+  // An htmx request (e.g. welcome/logout `hx-get="/" hx-target="body"`) swaps into a page that
+  // already runs the layout scripts; re-sending them re-executes htmx.min.js, so every `load`
+  // trigger fires twice and the duplicate swaps race (htmx:swapError on a detached node).
+  res.locals.htmx_swap = req.get("HX-Request") === "true";
   next();
 }
 

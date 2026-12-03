@@ -29,10 +29,12 @@
   </div>
 
   {{{block "scripts"}}}
+  {{#unless htmx_swap}}
   <script src="/scripts/acde-shims.js"></script>
   <script src="/libs/htmx.min.js"></script>
   <script src="/libs/qrcode.min.js"></script>
   <script src="/scripts/main.js"></script>
   <script src="/scripts/acde-actions.js"></script>
+  {{/unless}}
 </body>
 </html>
