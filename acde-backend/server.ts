@@ -88,10 +88,18 @@ function createApp() {
   utils.loadCustomCSSFileNames(APP_ROOT);
   utils.registerHandlebarsHelpers(APP_ROOT);
 
-  // Built-in local destination page for safe offline redirect & health testing
+  // Built-in local health & cookie-only session probe (for libacde cold-restart cookie rehydration)
   app.get("/acde-api/health", (_req, res) => {
     res.json({ ok: true, app: "kutt", domain: process.env.DEFAULT_DOMAIN });
   });
+  app.get(
+    "/acde-api/session",
+    asyncHandler(require("../server/handlers/auth.handler").jwtLoose),
+    (req: any, res) => {
+      res.set("Cache-Control", "no-store");
+      res.json({ authenticated: Boolean(req.user) });
+    }
+  );
 
   // Dopame OS acde:actions + Link Studio APIs
   app.use("/acde-api/actions", actionsApiRouter);

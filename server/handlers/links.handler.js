@@ -479,31 +479,26 @@ function isLinkExpired(link) {
   return !Number.isNaN(expiry.getTime()) && expiry <= new Date();
 }
 
+const safeFetch = require("../../acde-backend/safe-fetch");
+
 async function fetchRedirectPreview(targetUrl) {
   let currentUrl = targetUrl;
   const maxHops = 5;
-  const blockedHosts = new Set(["169.254.169.254", "metadata.google.internal", "metadata.goog"]);
 
   try {
     for (let hop = 0; hop <= maxHops; hop++) {
-      const parsed = new globalThis.URL(currentUrl);
-      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-        return { status: "Ready", httpStatus: null, finalUrl: targetUrl, title: "", excerpt: "" };
-      }
-      const hostLower = parsed.hostname.toLowerCase();
-      if (blockedHosts.has(hostLower) || hostLower.startsWith("169.254.")) {
-        return { status: "Ready", httpStatus: null, finalUrl: targetUrl, title: "", excerpt: "" };
-      }
-
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 1800);
       try {
-        const res = await fetch(currentUrl, {
+        const hopResult = await safeFetch.safeFetchHop(currentUrl, {
           method: "GET",
-          redirect: "manual",
           signal: controller.signal,
           headers: { "User-Agent": "Kutt-Preview/1.0", Accept: "text/html,text/plain;q=0.9,*/*;q=0.5" },
         });
+        if (!hopResult.ok) {
+          return { status: "Ready", httpStatus: null, finalUrl: targetUrl, title: "", excerpt: "" };
+        }
+        const res = hopResult.response;
         const code = res.status;
         if (code >= 300 && code < 400) {
           const loc = res.headers.get("location");

@@ -186,6 +186,20 @@
       <pre id="compare-markdown-preview" class="studio-code-preview"></pre>
     </div>
   </section>
+
+  <!-- Accessible in-page confirmation modal for destructive Studio actions -->
+  <div id="studio-confirm-dialog" class="dialog" role="dialog" aria-modal="true" aria-labelledby="studio-confirm-title" aria-describedby="studio-confirm-message">
+    <div class="box">
+      <div class="content">
+        <h2 id="studio-confirm-title">Confirm Duplicate Consolidation</h2>
+        <p id="studio-confirm-message"></p>
+        <div class="buttons">
+          <button type="button" id="studio-confirm-cancel" class="secondary">Cancel</button>
+          <button type="button" id="studio-confirm-accept" class="primary">Confirm Consolidate</button>
+        </div>
+      </div>
+    </div>
+  </div>
 </section>
 {{> footer}}
 {{#extend "stylesheets"}}

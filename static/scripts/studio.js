@@ -231,6 +231,55 @@
         })
         .join("");
 
+      let activeConfirmCleanup = null;
+
+      function askConsolidateConfirm(keepLink, removeLinks) {
+        if (typeof activeConfirmCleanup === "function") {
+          activeConfirmCleanup(false);
+        }
+        return new Promise((resolve) => {
+          const dlg = el("studio-confirm-dialog");
+          const msg = el("studio-confirm-message");
+          const cancelBtn = el("studio-confirm-cancel");
+          const acceptBtn = el("studio-confirm-accept");
+          if (!dlg || !msg || !cancelBtn || !acceptBtn) {
+            resolve(false);
+            return;
+          }
+          const removeList = removeLinks.map((l) => `/${l.address}`).join(", ");
+          msg.textContent = `Keep /${keepLink.address} and permanently delete ${removeLinks.length} duplicate short link(s) (${removeList})? Click history will be merged into /${keepLink.address}.`;
+          let settled = false;
+          const cleanup = (confirmed) => {
+            if (settled) return;
+            settled = true;
+            if (activeConfirmCleanup === cleanup) {
+              activeConfirmCleanup = null;
+            }
+            dlg.classList.remove("open");
+            cancelBtn.removeEventListener("click", onCancel);
+            acceptBtn.removeEventListener("click", onAccept);
+            dlg.removeEventListener("click", onBackdrop);
+            document.removeEventListener("keydown", onKey);
+            resolve(confirmed);
+          };
+          const onCancel = () => cleanup(false);
+          const onAccept = () => cleanup(true);
+          const onBackdrop = (ev) => {
+            if (ev.target === dlg) cleanup(false);
+          };
+          const onKey = (ev) => {
+            if (ev.key === "Escape") cleanup(false);
+          };
+          activeConfirmCleanup = cleanup;
+          cancelBtn.addEventListener("click", onCancel);
+          acceptBtn.addEventListener("click", onAccept);
+          dlg.addEventListener("click", onBackdrop);
+          document.addEventListener("keydown", onKey);
+          dlg.classList.add("open");
+          acceptBtn.focus();
+        });
+      }
+
       groupsEl.querySelectorAll(".studio-consolidate-btn").forEach((btn) => {
         btn.addEventListener("click", async () => {
           const idx = Number(btn.dataset.groupIdx);
@@ -238,7 +287,14 @@
           const checked = groupsEl.querySelector(`input[name="dup-keep-${idx}"]:checked`);
           if (!group || !checked) return;
           const keepId = checked.value;
-          const removeIds = group.links.map((l) => l.id).filter((id) => id !== keepId);
+          const keepLink = group.links.find((l) => l.id === keepId);
+          const removeLinks = group.links.filter((l) => l.id !== keepId);
+          if (!keepLink || removeLinks.length === 0) return;
+
+          const confirmed = await askConsolidateConfirm(keepLink, removeLinks);
+          if (!confirmed) return;
+
+          const removeIds = removeLinks.map((l) => l.id);
           btn.disabled = true;
           try {
             const out = await apiJson("/acde-api/studio/duplicates/consolidate", {

@@ -150,7 +150,11 @@ function handleOpenShortLinkSubmit(event) {
   }
   pathSlug = pathSlug.replace(/^\/+/, "").trim();
   if (!pathSlug) return false;
-  window.location.assign("/" + encodeURIComponent(pathSlug));
+  if (typeof window.kuttAcdeNavigate === "function") {
+    window.kuttAcdeNavigate("/" + encodeURIComponent(pathSlug));
+  } else {
+    window.location.assign("/" + encodeURIComponent(pathSlug));
+  }
   return false;
 }
 
@@ -417,4 +421,197 @@ htmx.defineExtension("preload", {
       node.querySelectorAll("a,[hx-get],[data-hx-get]").forEach(init)
     })
   }
-})
+});
+
+// Dopame OS (libacde) same-origin soft navigation bridge:
+// libacde sends HttpOnly cookies on fetch()/XHR requests, while top-level document <a> loads
+// may omit the cookie jar. Navigating same-origin pages via fetch(credentials: "same-origin")
+// preserves real HttpOnly JWT cookie authentication across /studio, /stats, /settings, /admin,
+// and /<slug> without any server-side unauthenticated token fallback.
+;(function initKuttAcdeNavigation() {
+  const LAYOUT_SCRIPTS = new Set([
+    "/scripts/acde-shims.js",
+    "/libs/htmx.min.js",
+    "/libs/qrcode.min.js",
+    "/scripts/main.js",
+    "/scripts/acde-actions.js",
+  ]);
+  const ALLOWED_PAGE_SCRIPTS = new Set([
+    "/libs/chart.min.js",
+    "/scripts/stats.js",
+    "/scripts/studio.js",
+  ]);
+  const LOADED_ONCE_SCRIPTS = new Set();
+  let navSeq = 0;
+
+  function syncPageStylesheets(parsedDoc) {
+    const desired = new Set();
+    parsedDoc.querySelectorAll('head link[rel="stylesheet"]').forEach(function (lnk) {
+      const href = lnk.getAttribute("href");
+      if (!href) return;
+      try {
+        const u = new URL(href, window.location.origin);
+        if (u.origin === window.location.origin) {
+          desired.add(u.pathname + u.search);
+        }
+      } catch {
+        // Ignore invalid stylesheet URLs
+      }
+    });
+    document.querySelectorAll('head link[rel="stylesheet"]').forEach(function (lnk) {
+      const href = lnk.getAttribute("href");
+      if (href && href !== "/css/styles.css" && !desired.has(href)) {
+        lnk.remove();
+      }
+    });
+    desired.forEach(function (href) {
+      if (!document.querySelector('head link[rel="stylesheet"][href="' + href + '"]')) {
+        const el = document.createElement("link");
+        el.rel = "stylesheet";
+        el.href = href;
+        document.head.appendChild(el);
+      }
+    });
+  }
+
+  async function runPageScripts(parsedDoc) {
+    const scripts = Array.from(parsedDoc.querySelectorAll("script[src]"));
+    for (const oldScript of scripts) {
+      const src = oldScript.getAttribute("src");
+      if (!src) continue;
+      let scriptUrl;
+      try {
+        scriptUrl = new URL(src, window.location.origin);
+      } catch {
+        continue;
+      }
+      if (scriptUrl.origin !== window.location.origin) continue;
+      const normPath = scriptUrl.pathname;
+      if (LAYOUT_SCRIPTS.has(normPath) || !ALLOWED_PAGE_SCRIPTS.has(normPath)) continue;
+      if (normPath === "/libs/chart.min.js" && (window.Chart || LOADED_ONCE_SCRIPTS.has(normPath))) {
+        continue;
+      }
+      if (normPath === "/scripts/stats.js" && LOADED_ONCE_SCRIPTS.has(normPath)) {
+        continue;
+      }
+      try {
+        const r = await fetch(normPath, { credentials: "same-origin" });
+        if (r.ok) {
+          const code = await r.text();
+          (0, eval)(code);
+          if (normPath === "/libs/chart.min.js" || normPath === "/scripts/stats.js") {
+            LOADED_ONCE_SCRIPTS.add(normPath);
+          }
+        }
+      } catch (err) {
+        console.error("[kutt-nav] Failed loading page script:", normPath, err);
+      }
+    }
+  }
+
+  async function kuttAcdeNavigate(url, pushHistory) {
+    const seq = ++navSeq;
+    const shouldPush = pushHistory !== false;
+    try {
+      const res = await fetch(url, {
+        method: "GET",
+        credentials: "same-origin",
+        headers: { Accept: "text/html" },
+      });
+      if (seq !== navSeq) return;
+      const finalUrl = res.url || url;
+      const parsedFinal = new URL(finalUrl, window.location.origin);
+      // Never inject cross-origin response HTML or execute scripts if a redirect left Kutt's origin.
+      if (parsedFinal.origin !== window.location.origin) {
+        window.location.assign(parsedFinal.href);
+        return;
+      }
+      const html = await res.text();
+      const parser = new DOMParser();
+      const parsed = parser.parseFromString(html, "text/html");
+
+      syncPageStylesheets(parsed);
+      const nextWrapper = parsed.querySelector(".main-wrapper");
+      const currWrapper = document.querySelector(".main-wrapper");
+      if (nextWrapper && currWrapper) {
+        currWrapper.innerHTML = nextWrapper.innerHTML;
+      } else if (parsed.body) {
+        document.body.innerHTML = parsed.body.innerHTML;
+      }
+
+      if (parsed.title) {
+        document.title = parsed.title;
+      }
+      if (shouldPush && window.history && typeof window.history.pushState === "function") {
+        window.history.pushState(null, "", parsedFinal.pathname + parsedFinal.search + parsedFinal.hash);
+      }
+
+      await runPageScripts(parsed);
+      if (window.htmx && typeof window.htmx.process === "function") {
+        window.htmx.process(document.body);
+      }
+      window.scrollTo(0, 0);
+    } catch (err) {
+      console.error("[kutt-nav] Navigation error:", err);
+    }
+  }
+
+  window.kuttAcdeNavigate = kuttAcdeNavigate;
+
+  document.addEventListener("click", function (ev) {
+    if (ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) {
+      return;
+    }
+    const anchor = ev.target && ev.target.closest ? ev.target.closest("a[href]") : null;
+    if (!anchor) return;
+    if (
+      anchor.hasAttribute("download") ||
+      anchor.getAttribute("target") === "_blank" ||
+      anchor.hasAttribute("hx-get") ||
+      anchor.hasAttribute("hx-post") ||
+      anchor.hasAttribute("hx-delete")
+    ) {
+      return;
+    }
+    const rawHref = anchor.getAttribute("href") || "";
+    if (!rawHref || rawHref.startsWith("#") || rawHref.startsWith("mailto:") || rawHref.startsWith("javascript:")) {
+      return;
+    }
+    let parsed;
+    try {
+      parsed = new URL(anchor.href, window.location.origin);
+    } catch {
+      return;
+    }
+    if (parsed.origin !== window.location.origin) return;
+    if (parsed.pathname.startsWith("/acde-api/")) return;
+
+    ev.preventDefault();
+    kuttAcdeNavigate(parsed.pathname + parsed.search + parsed.hash, true);
+  });
+
+  window.addEventListener("popstate", function () {
+    kuttAcdeNavigate(window.location.pathname + window.location.search + window.location.hash, false);
+  });
+
+  // On cold restart in libacde, the initial top-level GET / may omit persisted HttpOnly cookies
+  // and land on /login. Probe /acde-api/session via fetch() (which sends the persisted cookie jar)
+  // and immediately restore the authenticated homepage if the cookie is valid.
+  function checkPersistedSessionOnLogin() {
+    if (window.location.pathname !== "/login") return;
+    fetch("/acde-api/session", { credentials: "same-origin", headers: { Accept: "application/json" } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) {
+        if (data && data.authenticated === true && window.location.pathname === "/login") {
+          kuttAcdeNavigate("/", true);
+        }
+      })
+      .catch(function () {});
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", checkPersistedSessionOnLogin);
+  } else {
+    checkPersistedSessionOnLogin();
+  }
+})();

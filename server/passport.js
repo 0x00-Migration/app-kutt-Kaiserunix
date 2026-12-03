@@ -6,7 +6,6 @@ const bcrypt = require("bcryptjs");
 const query = require("./queries");
 const knex = require("./knex");
 const env = require("./env");
-const sessionStore = require("../acde-backend/session-store");
 
 // Inline pure-JS Passport API-key strategy (replaces legacy passport-localapikey-update,
 // whose pkginfo dependency crashes when bundled because module.filename is undefined).
@@ -36,14 +35,7 @@ class LocalAPIKeyStrategy {
 
 const jwtOptions = {
   jwtFromRequest: (req) => {
-    if (req.cookies?.token) return req.cookies.token;
-    if (
-      req.headers?.["x-api-key"] ||
-      req.headers?.["x-kutt-no-auto-session"] === "1"
-    ) {
-      return null;
-    }
-    return sessionStore.getActiveToken();
+    return req.cookies?.token || null;
   },
   secretOrKey: env.JWT_SECRET
 };

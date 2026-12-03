@@ -93,28 +93,7 @@ function computeRewrittenTarget(oldTarget, findPrefix, replacePrefix, matchMode)
   return replacePrefix + oldTarget.slice(findPrefix.length);
 }
 
-const BLOCKED_PROBE_HOSTS = new Set([
-  "169.254.169.254",
-  "metadata.google.internal",
-  "metadata.goog",
-]);
-
-function validateProbeUrl(rawUrl) {
-  let parsed;
-  try {
-    parsed = new globalThis.URL(rawUrl);
-  } catch {
-    return { ok: false, error: "Malformed URL" };
-  }
-  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    return { ok: false, error: `Unsupported protocol: ${parsed.protocol}` };
-  }
-  const hostLower = parsed.hostname.toLowerCase();
-  if (BLOCKED_PROBE_HOSTS.has(hostLower) || hostLower.startsWith("169.254.")) {
-    return { ok: false, error: `Blocked metadata host: ${hostLower}` };
-  }
-  return { ok: true, parsed };
-}
+const safeFetch = require("./safe-fetch");
 
 async function probeTargetUrl(targetUrl, timeoutMs = 4000) {
   const start = Date.now();
@@ -122,38 +101,50 @@ async function probeTargetUrl(targetUrl, timeoutMs = 4000) {
   let redirectHops = 0;
   const maxHops = 5;
 
-  const initialCheck = validateProbeUrl(currentUrl);
-  if (!initialCheck.ok) {
-    return {
-      status: "broken",
-      http_status: null,
-      latency_ms: Date.now() - start,
-      redirect_hops: 0,
-      final_url: targetUrl,
-      error_message: initialCheck.error,
-    };
-  }
-
   const boundedTimeout = Math.max(500, Math.min(8000, Number(timeoutMs) || 4000));
 
   for (let hop = 0; hop <= maxHops; hop++) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), boundedTimeout);
     try {
-      let response = await fetch(currentUrl, {
+      let hopResult = await safeFetch.safeFetchHop(currentUrl, {
         method: "HEAD",
-        redirect: "manual",
         signal: controller.signal,
         headers: { "User-Agent": "Kutt-HealthAudit/1.0" },
       });
 
+      if (!hopResult.ok) {
+        return {
+          status: "broken",
+          http_status: null,
+          latency_ms: Date.now() - start,
+          redirect_hops: redirectHops,
+          final_url: currentUrl,
+          error_message: hopResult.error,
+        };
+      }
+
+      let response = hopResult.response;
       if (response.status === 405 || response.status === 501) {
-        response = await fetch(currentUrl, {
+        if (response.body) {
+          response.body.cancel().catch(() => {});
+        }
+        const getResult = await safeFetch.safeFetchHop(currentUrl, {
           method: "GET",
-          redirect: "manual",
           signal: controller.signal,
           headers: { "User-Agent": "Kutt-HealthAudit/1.0" },
         });
+        if (!getResult.ok) {
+          return {
+            status: "broken",
+            http_status: null,
+            latency_ms: Date.now() - start,
+            redirect_hops: redirectHops,
+            final_url: currentUrl,
+            error_message: getResult.error,
+          };
+        }
+        response = getResult.response;
       }
 
       if (response.body) {
@@ -165,7 +156,7 @@ async function probeTargetUrl(targetUrl, timeoutMs = 4000) {
         const loc = response.headers.get("location");
         if (loc && hop < maxHops) {
           const nextUrl = new globalThis.URL(loc, currentUrl).toString();
-          const hopCheck = validateProbeUrl(nextUrl);
+          const hopCheck = await safeFetch.validateDestinationUrl(nextUrl);
           if (!hopCheck.ok) {
             return {
               status: "broken",

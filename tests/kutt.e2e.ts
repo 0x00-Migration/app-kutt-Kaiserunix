@@ -65,11 +65,16 @@ test(
       expect(alphaSlug.length).toBeGreaterThan(2);
 
       // Click generated short link directly in app -> resolves destination & records visit
+      // (SSRF guard must block server-side preview fetches to loopback 127.0.0.2 so internal body text is never echoed)
       await openShortBtn.click();
       await expect(app!.locator("#redirect-destination-preview")).toContainText(
-        "Target Landing OK: /alpha",
+        `Final URL: ${baseTarget}/alpha`,
         { timeout: 15000 }
       );
+      const previewText = await app!.locator("#redirect-destination-preview").evaluate(
+        (el: HTMLElement) => el.textContent || ""
+      );
+      expect(previewText).not.toContain("Target Landing OK");
       await expect(app!.locator("#redirect-target-link")).toHaveAttribute(
         "href",
         `${baseTarget}/alpha`
@@ -98,17 +103,18 @@ test(
       await app!.getByRole("button", { name: /Unlock & Go/i }).click();
       await expect(app!.getByText(/Password is not correct/i)).toBeVisible({ timeout: 10000 });
 
-      // Right password unlocks and resolves original target URL
+      // Right password unlocks and resolves original target URL (SSRF guard skips loopback body fetch)
       await app!.locator("#protected-link-password").fill("topsecret");
       await app!.getByRole("button", { name: /Unlock & Go/i }).click();
-      await expect(app!.locator("#unlocked-destination-preview")).toContainText(
-        "Target Landing OK: /secret-doc",
-        { timeout: 15000 }
-      );
       await expect(app!.locator("#unlocked-target-link")).toHaveAttribute(
         "href",
-        `${baseTarget}/secret-doc`
+        `${baseTarget}/secret-doc`,
+        { timeout: 15000 }
       );
+      const unlockedPreview = await app!.locator("#unlocked-destination-preview").evaluate(
+        (el: HTMLElement) => el.textContent || ""
+      );
+      expect(unlockedPreview).not.toContain("Target Landing OK");
 
       // Return to Kutt homepage
       await app!.getByRole("link", { name: /Back to homepage/i }).first().click();
@@ -236,21 +242,30 @@ test(
         timeout: 10000,
       });
 
-      // New Feature 2: Duplicate Target Detector & Consolidator
+      // New Feature 2: Duplicate Target Detector & Consolidator (with confirmation modal)
       await app!.getByRole("tab", { name: "Duplicate Detector" }).click();
       await expect(app!.locator("#dup-summary")).toContainText("Duplicate Groups", { timeout: 10000 });
       await expect(app!.locator("#dup-groups")).toContainText("2 duplicates", { timeout: 10000 });
       await app!.getByRole("button", { name: "Consolidate Group" }).first().click();
+      await expect(app!.getByRole("dialog")).toBeVisible({ timeout: 5000 });
+      await expect(app!.locator("#studio-confirm-message")).toContainText("permanently delete 1 duplicate", {
+        timeout: 5000,
+      });
+      await app!.getByRole("button", { name: "Confirm Consolidate" }).click();
       await expect(app!.locator("#studio-status")).toContainText("removed 1 duplicate(s)", {
         timeout: 10000,
       });
 
-      // New Feature 3: Link Destination Health & Redirect Audit
+      // New Feature 3: Link Destination Health & Redirect Audit (persisted in SQLite; enforces SSRF block on loopback)
       await app!.getByRole("tab", { name: "Health Audit" }).click();
       await app!.getByRole("button", { name: "Audit All Links" }).click();
-      await expect(app!.locator("#studio-status")).toContainText("1 healthy, 1 redirected, 1 broken", {
+      await expect(app!.locator("#studio-status")).toContainText("Health audit completed for 3 link(s)", {
         timeout: 15000,
       });
+      await expect(app!.locator("#health-table-body")).toContainText(
+        "Blocked private or reserved destination IP",
+        { timeout: 10000 }
+      );
 
       // New Feature 4: Multi-Link Performance Comparison & Report Export
       await app!.getByRole("tab", { name: "Compare & Export" }).click();
